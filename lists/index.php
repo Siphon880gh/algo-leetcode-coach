@@ -77,7 +77,7 @@ $allHref = content_list_href('lists/index.php', ['list' => $listId]);
     <?php endforeach; ?>
 </nav>
 
-<div class="clist" data-clist data-clist-total="<?= (int) $total ?>">
+<div class="clist" data-clist data-clist-total="<?= (int) $total ?>" data-rt-list="<?= e($listId) ?>">
     <p class="clist__summary"><?= curated_list_summary_html($list) ?></p>
     <div class="clist__stats">
         <span class="clist-stat"><strong><?= (int) $withContent ?>/<?= (int) $total ?></strong> have content in this app</span>
@@ -121,7 +121,7 @@ $allHref = content_list_href('lists/index.php', ['list' => $listId]);
     </div>
 
     <?php foreach ($visibleGroups as $name => $rows): ?>
-        <section class="clist-group" data-clist-group>
+        <section class="clist-group" data-clist-group data-rt-group="<?= e((string) $name) ?>">
             <h3 class="clist-group__title">
                 <?= e($name) ?>
                 <span class="resource-n">(<?= count($rows) ?>)</span>
@@ -134,7 +134,7 @@ $allHref = content_list_href('lists/index.php', ['list' => $listId]);
                     $found = $index[$n] ?? [];
                     $diff = content_leetcode_normalize_difficulty($p['difficulty']) ?? '';
                     ?>
-                    <li class="clist-item<?= $found === [] ? ' is-missing' : '' ?>" data-leetcode="<?= $n ?>">
+                    <li class="clist-item<?= $found === [] ? ' is-missing' : '' ?>" data-leetcode="<?= $n ?>" id="lc-<?= $n ?>" data-rt-unit="lc:<?= $n ?>">
                         <span class="clist-item__check" data-clist-check title="Not visited yet" aria-hidden="true"></span>
                         <span class="clist-item__main">
                             <span class="clist-item__title"><?= e((string) $p['title']) ?></span>

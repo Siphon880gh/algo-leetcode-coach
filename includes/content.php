@@ -7,6 +7,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/premium.php';
+require_once __DIR__ . '/retention.php';
 
 function content_root(): string
 {
@@ -1429,7 +1430,7 @@ function render_recent_visit_marker(string $from, array $meta, string $slug): vo
         'categories' => $categories,
     ];
     $json = json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-    echo '<span hidden data-recent-visit="' . e(is_string($json) ? $json : '{}') . '"></span>';
+    echo '<span hidden data-recent-visit="' . e(is_string($json) ? $json : '{}') . '" data-rt-section="' . e(retention_section($from, $meta)) . '"></span>';
 }
 
 /**
