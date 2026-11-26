@@ -17,7 +17,7 @@
   var VERSION = 1;
   var OPTS = { pace: { lessonsPerDay: 1, quizzesPerDay: 0 }, reminderTime: '09:00' };
   var LABELS = { lesson: 'item', lessons: 'items' };
-  var HAS = { review: false, reminders: true, recency: true, diary: false };
+  var HAS = { review: false, reminders: true, recency: true, diary: true };
   var me = doc.currentScript;
   var BASE = (me && me.getAttribute('data-base')) || '';
   var PAGES = { guide: 'guides/view.php?id=', session: 'coaching/session.php?id=', game: 'games/play.php?id=' };
@@ -251,10 +251,44 @@
     });
   }
 
+  /** Diary page: completed items newest first by day, filter by category, breadcrumb and days-ago; last done per section. */
+  function initDiary() {
+    var el = doc.getElementById('rt-diary');
+    if (!el) return;
+    var r = get();
+    var sections = {};
+    Object.keys(r.completions).forEach(function (id) {
+      var c = r.completions[id], s = (c.path || [])[0];
+      if (!s) return;
+      var x = sections[s] || (sections[s] = { done: 0, lastAt: null });
+      x.done++;
+      if (!x.lastAt || new Date(c.completedAt) > new Date(x.lastAt)) x.lastAt = c.completedAt;
+    });
+    var sum = doc.getElementById('rt-diary-sections');
+    if (sum) {
+      sum.innerHTML = '';
+      Object.keys(sections).sort().forEach(function (k) {
+        var li = doc.createElement('li');
+        li.setAttribute('data-rt-section-row', k);
+        li.appendChild(doc.createTextNode(k + ': ' + sections[k].done + ' done, last '));
+        li.appendChild(C.ui.agoBadge(sections[k].lastAt));
+        sum.appendChild(li);
+      });
+      sum.hidden = !Object.keys(sections).length;
+    }
+    C.ui.renderDiary(el, {
+      get: get,
+      hrefFor: function (id, row) {
+        var c = r.completions[id];
+        return unitHref(id, { path: row.path, list: c && c.list });
+      },
+      emptyText: 'Nothing completed yet. Use Mark complete at the end of a guide, game or Step-by-step, or Mark done on a list problem.'
+    });
+  }
 
   function boot() {
     initDetail(); initLists();
-    initHome(); schedule(); initBrowse(); initDetailRecency();
+    initHome(); schedule(); initBrowse(); initDetailRecency(); initDiary();
   }
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', boot); else boot();
 })(typeof window !== 'undefined' ? window : globalThis);

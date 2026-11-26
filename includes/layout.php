@@ -51,6 +51,7 @@ function layout_start(array $opts = []): void
                 <a class="nav__link<?= $active === 'guides-algo' ? ' is-active' : '' ?>" href="<?= e(guide_list_url('algo')) ?>">Algo Guides</a>
                 <a class="nav__link<?= $active === 'coaching' ? ' is-active' : '' ?>" href="<?= e(url('coaching/index.php')) ?>">Step-by-step</a>
                 <a class="nav__link<?= $active === 'lists' ? ' is-active' : '' ?>" href="<?= e(url('lists/index.php')) ?>">Lists</a>
+                <a class="nav__link<?= $active === 'diary' ? ' is-active' : '' ?>" href="<?= e(url('diary.php')) ?>">Diary</a>
                 <span class="nav__divider" aria-hidden="true"></span>
                 <div class="recent-split" data-recent-split>
                     <button type="button" class="recent-open" id="recent-open" aria-expanded="false" aria-controls="recent-panel">Recent <span class="recent-open__n" data-recent-count hidden></span></button>
