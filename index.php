@@ -54,6 +54,21 @@ layout_start([
     </div>
 </section>
 
+<?php
+require_once __DIR__ . '/includes/curated_lists.php';
+$rtLists = [];
+foreach (curated_lists_data()['lists'] as $rtList) {
+    $rtItems = [];
+    foreach ($rtList['problems'] as $rtP) {
+        $rtItems[] = ['n' => (int) $rtP['n'], 'title' => (string) $rtP['title'], 'pattern' => (string) $rtP['pattern']];
+    }
+    $rtLists[] = ['id' => (string) $rtList['id'], 'name' => (string) $rtList['name'], 'items' => $rtItems];
+}
+$rtJson = json_encode(['lists' => $rtLists], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP);
+?>
+<section id="rt-home" aria-label="Your pace" style="margin: 1.5rem 0;"></section>
+<script type="application/json" id="rt-catalog"><?= is_string($rtJson) ? $rtJson : '{"lists":[]}' ?></script>
+
 <section class="prompt-strip" aria-labelledby="prompt-help-title">
     <h2 id="prompt-help-title">Theory unclear? Prompt Cursor for another session</h2>
     <p>

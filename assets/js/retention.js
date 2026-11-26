@@ -111,13 +111,62 @@
     holder.appendChild(btn);
   }
 
+  /** Home: today vs pace, streak, Continue, forecasts over the curated lists, diary link and reminder opt-in. */
+  function initHome() {
+    var sec = doc.getElementById('rt-home');
+    var catEl = doc.getElementById('rt-catalog');
+    if (!sec) return;
+    var cat = { lists: [] };
+    try { cat = JSON.parse(catEl ? catEl.textContent : '{}') || cat; } catch (e) {}
+    var lists = cat.lists || [];
+    var order = [], where = {};
+    // NeetCode 150 first (it holds most of Blind 75), then anything only in the other lists.
+    lists.slice().sort(function (a, b) { return (b.items || []).length - (a.items || []).length; }).forEach(function (l) {
+      (l.items || []).forEach(function (it) {
+        var id = 'lc:' + it.n;
+        if (where[id]) return;
+        where[id] = { list: l.id, title: it.title, path: ['Lists', it.pattern] };
+        order.push(id);
+      });
+    });
+    function draw() {
+      var r = get();
+      var nextId = C.nextUnit(r, order);
+      var next = nextId ? where[nextId] : null;
+      var modules = lists.map(function (l) {
+        var ids = (l.items || []).map(function (it) { return 'lc:' + it.n; });
+        var left = ids.filter(function (id) { return !r.completions[id]; }).length;
+        return { title: l.name, total: ids.length, remaining: left, href: href('lists/index.php?list=' + encodeURIComponent(l.id)) };
+      });
+      C.ui.renderHome(sec, {
+        get: get, save: save, labels: LABELS, quizGoal: false,
+        continueHref: next ? unitHref(nextId, next) : null, continueTitle: next ? next.title : '',
+        modules: modules, dueReviews: 0, reviewHref: null,
+        diaryHref: HAS.diary ? href('diary.php') : null, stale: staleFrom(r), badges: true,
+        onReminder: function () { if (HAS.reminders) schedule(); }
+      });
+    }
+    draw();
+  }
+  /** Section > Category groups untouched for 14+ days (totals are large, so "not finished" is assumed). */
+  function staleFrom(r) {
+    var last = {};
+    Object.keys(r.completions).forEach(function (id) {
+      var c = r.completions[id];
+      var key = (c.path || []).slice(0, 2).join(' > ');
+      if (key && (!last[key] || new Date(c.completedAt) > new Date(last[key]))) last[key] = c.completedAt;
+    });
+    return Object.keys(last).map(function (k) { return { key: k, days: C.daysAgo(last[k]).days }; })
+      .filter(function (x) { return x.days >= 14; })
+      .sort(function (a, b) { return b.days - a.days; });
+  }
 
 
 
 
   function boot() {
     initDetail(); initLists();
-    
+    initHome();
   }
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', boot); else boot();
 })(typeof window !== 'undefined' ? window : globalThis);
