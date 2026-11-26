@@ -17,7 +17,7 @@
   var VERSION = 1;
   var OPTS = { pace: { lessonsPerDay: 1, quizzesPerDay: 0 }, reminderTime: '09:00' };
   var LABELS = { lesson: 'item', lessons: 'items' };
-  var HAS = { review: false, reminders: false, recency: false, diary: false };
+  var HAS = { review: false, reminders: true, recency: false, diary: false };
   var me = doc.currentScript;
   var BASE = (me && me.getAttribute('data-base')) || '';
   var PAGES = { guide: 'guides/view.php?id=', session: 'coaching/session.php?id=', game: 'games/play.php?id=' };
@@ -161,12 +161,16 @@
       .sort(function (a, b) { return b.days - a.days; });
   }
 
+  /** Opt-in reminder while a tab is open; permission is only asked from the Enable reminders button. */
+  function schedule() {
+    C.ui.scheduleReminder({ get: get, save: save, title: 'Leetcode Practice Coach', body: 'Time for today\u2019s item.', href: href('index.php') });
+  }
 
 
 
   function boot() {
     initDetail(); initLists();
-    initHome();
+    initHome(); schedule();
   }
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', boot); else boot();
 })(typeof window !== 'undefined' ? window : globalThis);
