@@ -17,7 +17,7 @@
   var VERSION = 1;
   var OPTS = { pace: { lessonsPerDay: 1, quizzesPerDay: 0 }, reminderTime: '09:00' };
   var LABELS = { lesson: 'item', lessons: 'items' };
-  var HAS = { review: false, reminders: true, recency: false, diary: false };
+  var HAS = { review: false, reminders: true, recency: true, diary: false };
   var me = doc.currentScript;
   var BASE = (me && me.getAttribute('data-base')) || '';
   var PAGES = { guide: 'guides/view.php?id=', session: 'coaching/session.php?id=', game: 'games/play.php?id=' };
@@ -80,6 +80,7 @@
     C.ui.injectStyles();
     var listId = root.getAttribute('data-rt-list') || '';
     Array.prototype.forEach.call(root.querySelectorAll('li[data-rt-unit]'), function (li) { drawRow(li, listId); });
+    decorateLists();
   }
   function drawRow(li, listId) {
     var id = li.getAttribute('data-rt-unit');
@@ -107,6 +108,7 @@
       earn(r);
       save(r);
       drawRow(li, listId);
+      decorateLists();
     });
     holder.appendChild(btn);
   }
@@ -166,11 +168,93 @@
     C.ui.scheduleReminder({ get: get, save: save, title: 'Leetcode Practice Coach', body: 'Time for today\u2019s item.', href: href('index.php') });
   }
 
+  /**
+   * Category recency from completions whose breadcrumb starts with the key; totals come from the page
+   * (data-rt-total), since one category can hold thousands of items.
+   */
+  function recencyFor(r, nodes) {
+    var out = {};
+    Array.prototype.forEach.call(nodes, function (n) {
+      var key = n.getAttribute('data-rt-cat');
+      if (!key || out[key]) return;
+      var parts = key.split(' > ');
+      var done = 0, lastAt = null;
+      Object.keys(r.completions).forEach(function (id) {
+        var c = r.completions[id], p = c.path || [];
+        for (var i = 0; i < parts.length; i++) if ((p[i] || '').toLowerCase() !== parts[i].toLowerCase()) return;
+        done++;
+        if (!lastAt || new Date(c.completedAt) > new Date(lastAt)) lastAt = c.completedAt;
+      });
+      if (!done) return;
+      out[key] = { done: done, total: Math.max(done, Number(n.getAttribute('data-rt-total') || 0)), lastAt: lastAt, ago: C.daysAgo(lastAt) };
+    });
+    return out;
+  }
+  /** Browse pages: a days-ago badge on each completed tile, recency on the heading and category options. */
+  function initBrowse() {
+    var root = doc.querySelector('.browse');
+    if (!root) return;
+    C.ui.injectStyles();
+    var paint = function () { var r = get(); C.ui.decorate(root, r, recencyFor(r, root.querySelectorAll('[data-rt-cat]'))); };
+    paint();
+    var tiles = root.querySelector('.content-tiles');
+    if (tiles && global.MutationObserver) {
+      var t = null;
+      new MutationObserver(function (muts) {
+        // Ignore our own badge insertions; repaint only when tiles arrive.
+        var added = muts.some(function (m) { return Array.prototype.some.call(m.addedNodes, function (x) { return x.nodeType === 1 && x.matches && x.matches('li'); }); });
+        if (!added) return;
+        clearTimeout(t);
+        t = setTimeout(paint, 50);
+      }).observe(tiles, { childList: true });
+    }
+  }
+  /** Detail page: days-ago next to the title when done, and the category's recency after the breadcrumb. */
+  function initDetailRecency() {
+    var m = doc.querySelector('[data-recent-visit]');
+    var crumb = doc.querySelector('.problem-head__crumb .crumb');
+    if (!m || !crumb) return;
+    var d;
+    try { d = JSON.parse(m.getAttribute('data-recent-visit') || '{}'); } catch (e) { return; }
+    var cats = (d.categories && d.categories[0]) || [];
+    var key = [m.getAttribute('data-rt-section') || ''].concat(cats).filter(Boolean).join(' > ');
+    var span = doc.createElement('span');
+    span.setAttribute('data-rt-cat', key);
+    crumb.appendChild(span);
+    var r = get();
+    C.ui.decorate(crumb, r, recencyFor(r, [span]));
+    var badge = span.querySelector('.rt-cat');
+    if (badge) badge.firstChild.textContent = 'in this category: ' + recencyFor(r, [span])[key].done + ' done ';
+  }
+  /** Lists page: days-ago on completed problems and done/total + recency on each pattern heading. */
+  function decorateLists() {
+    var root = doc.querySelector('[data-clist]');
+    if (!root) return;
+    var r = get();
+    Array.prototype.forEach.call(root.querySelectorAll('[data-rt-group]'), function (g) {
+      var rows = g.querySelectorAll('li[data-rt-unit]');
+      var done = 0, lastAt = null;
+      Array.prototype.forEach.call(rows, function (li) {
+        var c = r.completions[li.getAttribute('data-rt-unit')];
+        var t = li.querySelector('.clist-item__title');
+        var old = t && t.querySelector('.rt-ago');
+        if (old) old.remove();
+        if (!c) return;
+        done++;
+        if (!lastAt || new Date(c.completedAt) > new Date(lastAt)) lastAt = c.completedAt;
+        if (t) t.appendChild(C.ui.agoBadge(c.completedAt));
+      });
+      var h = g.querySelector('.clist-group__title');
+      var oldCat = h && h.querySelector('.rt-cat');
+      if (oldCat) oldCat.remove();
+      if (h && done) h.appendChild(C.ui.catBadge({ done: done, total: rows.length, lastAt: lastAt, ago: C.daysAgo(lastAt) }));
+    });
+  }
 
 
   function boot() {
     initDetail(); initLists();
-    initHome(); schedule();
+    initHome(); schedule(); initBrowse(); initDetailRecency();
   }
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', boot); else boot();
 })(typeof window !== 'undefined' ? window : globalThis);

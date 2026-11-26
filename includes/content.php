@@ -1581,7 +1581,7 @@ function render_content_tile(array $item, array $opts, bool $lazy = false): void
         <?php render_content_crumb($meta, $script, $baseQuery); ?>
         <div class="content-tile__body">
             <a class="content-tile__goto" href="<?= e($href) ?>">
-                <h3 class="content-tile__title"><?= e((string) ($meta['title'] ?? $item['slug'])) ?></h3>
+                <h3 class="content-tile__title"<?= retention_unit_attr($script, (string) $item['slug']) ?>><?= e((string) ($meta['title'] ?? $item['slug'])) ?></h3>
             </a>
             <?php render_leetcode_row($meta); ?>
             <a class="content-tile__goto" href="<?= e($href) ?>">
@@ -1814,10 +1814,27 @@ function render_content_browse(array $items, array $opts): void
         $heading = $sub !== '' ? $cat . ' / ' . $sub : $cat;
     }
     $visibleCount = count($visible);
+    $rtSection = retention_section($script, [], is_array($baseQuery) ? $baseQuery : []);
+    $rtPath = [$rtSection];
+    if ($cat !== '') {
+        foreach ($tree as $rtCat => $rtSubs) {
+            if (!taxonomy_equals($cat, (string) $rtCat)) {
+                continue;
+            }
+            $rtPath[] = (string) $rtCat;
+            if ($sub !== '') {
+                foreach (array_keys($rtSubs) as $rtSub) {
+                    if (taxonomy_equals($sub, (string) $rtSub)) {
+                        $rtPath[] = (string) $rtSub;
+                    }
+                }
+            }
+        }
+    }
     ?>
     <div class="browse"<?php if ($userTags): ?> data-user-tags-root data-user-tag-section="<?= e($tagSection) ?>"<?php endif; ?>>
         <div class="browse__toolbar">
-            <h2 class="browse__heading"><?= e($heading) ?> <span class="resource-n">(<?= $visibleCount ?>)</span></h2>
+            <h2 class="browse__heading"<?= retention_cat_attr($rtPath, $visibleCount) ?>><?= e($heading) ?> <span class="resource-n">(<?= $visibleCount ?>)</span></h2>
             <div class="browse__actions">
                 <div class="pop" data-pop>
                     <button
@@ -2010,7 +2027,7 @@ function render_content_browse(array $items, array $opts): void
                                 <li>
                                     <a
                                         class="pop__opt pop__opt--cat<?= $catOptCurrent ? ' is-current' : '' ?>"
-                                        href="<?= e($catHref) ?>"
+                                        href="<?= e($catHref) ?>"<?= retention_cat_attr([$rtSection, (string) $category], (int) $catCount) ?>
                                     ><?= e($category) ?> <span class="resource-n">(<?= (int) $catCount ?>)</span></a>
                                     <ul>
                                         <?php foreach ($subs as $subcategory => $group): ?>
@@ -2024,7 +2041,7 @@ function render_content_browse(array $items, array $opts): void
                                             <li>
                                                 <a
                                                     class="pop__opt pop__opt--sub<?= $subOptCurrent ? ' is-current' : '' ?>"
-                                                    href="<?= e($subHref) ?>"
+                                                    href="<?= e($subHref) ?>"<?= retention_cat_attr([$rtSection, (string) $category, (string) $subcategory], count($group)) ?>
                                                 ><?= e($subcategory) ?> <span class="resource-n">(<?= count($group) ?>)</span></a>
                                             </li>
                                         <?php endforeach; ?>
