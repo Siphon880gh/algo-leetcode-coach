@@ -69,9 +69,10 @@
     main.appendChild(box);
     C.ui.renderMarkComplete(box, {
       get: get, save: save, unit: unit, label: 'Mark complete',
-      onComplete: function () { var r = get(); earn(r); save(r); }
+      onComplete: function () { var r = get(); earn(r); save(r); refresh(); }
     });
   }
+  function refresh() { if (C.ui.refreshChrome) C.ui.refreshChrome(); }
 
   /** Curated lists: Mark done on each problem row (lc:<number>, once across both lists). */
   function initLists() {
@@ -109,6 +110,7 @@
       save(r);
       drawRow(li, listId);
       decorateLists();
+      refresh();
     });
     holder.appendChild(btn);
   }
@@ -116,10 +118,20 @@
   /** Home: today vs pace, streak, Continue, forecasts over the curated lists, diary link and reminder opt-in. */
   function initHome() {
     var sec = doc.getElementById('rt-home');
-    var catEl = doc.getElementById('rt-catalog');
     if (!sec) return;
+    C.ui.renderHome(sec, homeCfg());
+  }
+
+  /**
+   * The curated-list catalog (home page JSON). Saved to CAT_KEY so the corner sheet and the welcome
+   * popover can show pace and Continue on every page.
+   */
+  var CAT_KEY = 'algos-retention-cat-v1';
+  function catalogData() {
+    var catEl = doc.getElementById('rt-catalog');
+    if (!catEl) { try { return JSON.parse(global.localStorage.getItem(CAT_KEY) || 'null') || { lists: [], order: [], where: {} }; } catch (e) { return { lists: [], order: [], where: {} }; } }
     var cat = { lists: [] };
-    try { cat = JSON.parse(catEl ? catEl.textContent : '{}') || cat; } catch (e) {}
+    try { cat = JSON.parse(catEl.textContent || '{}') || cat; } catch (e) {}
     var lists = cat.lists || [];
     var order = [], where = {};
     // NeetCode 150 first (it holds most of Blind 75), then anything only in the other lists.
@@ -131,24 +143,29 @@
         order.push(id);
       });
     });
-    function draw() {
-      var r = get();
-      var nextId = C.nextUnit(r, order);
-      var next = nextId ? where[nextId] : null;
-      var modules = lists.map(function (l) {
-        var ids = (l.items || []).map(function (it) { return 'lc:' + it.n; });
-        var left = ids.filter(function (id) { return !r.completions[id]; }).length;
-        return { title: l.name, total: ids.length, remaining: left, href: href('lists/index.php?list=' + encodeURIComponent(l.id)) };
-      });
-      C.ui.renderHome(sec, {
-        get: get, save: save, labels: LABELS, quizGoal: false,
-        continueHref: next ? unitHref(nextId, next) : null, continueTitle: next ? next.title : '',
-        modules: modules, dueReviews: 0, reviewHref: null,
-        diaryHref: HAS.diary ? href('diary.php') : null, stale: staleFrom(r), badges: true,
-        onReminder: function () { if (HAS.reminders) schedule(); }
-      });
-    }
-    draw();
+    var data = { lists: lists.map(function (l) { return { id: l.id, name: l.name, ids: (l.items || []).map(function (it) { return 'lc:' + it.n; }) }; }), order: order, where: where };
+    try { global.localStorage.setItem(CAT_KEY, JSON.stringify(data)); } catch (e) { /* private mode */ }
+    return data;
+  }
+  /** One cfg for the home card, the welcome popover and the corner progress sheet. */
+  function homeCfg() {
+    var data = catalogData();
+    var r = get();
+    var nextId = C.nextUnit(r, data.order || []);
+    var next = nextId ? data.where[nextId] : null;
+    var modules = (data.lists || []).map(function (l) {
+      var left = l.ids.filter(function (id) { return !r.completions[id]; }).length;
+      return { title: l.name, total: l.ids.length, remaining: left, href: href('lists/index.php?list=' + encodeURIComponent(l.id)) };
+    });
+    return {
+      get: get, save: save, labels: LABELS, quizGoal: false, title: 'Leetcode Practice Coach',
+      theme: { surface: 'var(--panel)', ink: 'var(--ink)', heading: 'var(--ink)', muted: 'var(--ink-muted)', line: 'var(--panel-edge)', accent: 'var(--accent)', accentInk: 'var(--accent-ink)', accentSoft: 'color-mix(in srgb, var(--accent) 14%, transparent)', radius: '6px', font: 'var(--font-sans)' },
+      highlight: { cards: 'li.content-tile:has([data-rt-unit]), li.clist-item[data-rt-unit]', idOf: function (li) { var u = li.hasAttribute('data-rt-unit') ? li : li.querySelector('[data-rt-unit]'); return u ? u.getAttribute('data-rt-unit') : null; } },
+      continueHref: next ? unitHref(nextId, next) : null, continueTitle: next ? next.title : '',
+      modules: modules, dueReviews: 0, reviewHref: null,
+      diaryHref: HAS.diary ? href('diary.php') : null, stale: staleFrom(r), badges: true,
+      onReminder: function () { if (HAS.reminders) schedule(); }
+    };
   }
   /** Section > Category groups untouched for 14+ days (totals are large, so "not finished" is assumed). */
   function staleFrom(r) {
@@ -289,6 +306,7 @@
   function boot() {
     initDetail(); initLists();
     initHome(); schedule(); initBrowse(); initDetailRecency(); initDiary();
+    if (C.ui.mountChrome) C.ui.mountChrome(homeCfg);
   }
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', boot); else boot();
 })(typeof window !== 'undefined' ? window : globalThis);
